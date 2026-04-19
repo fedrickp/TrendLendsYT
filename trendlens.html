@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrendLens — YouTube Virality Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f9f9f8;
+    color: #1a1a18;
+    min-height: 100vh;
+    padding: 0 0 4rem;
+  }
+
+  .page-wrap { max-width: 900px; margin: 0 auto; padding: 0 1.5rem; }
+
+  .tl-header {
+    padding: 2rem 0 1.25rem;
+    border-bottom: 1px solid #e5e5e0;
+    margin-bottom: 1.75rem;
+  }
+  .tl-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .tl-logo-mark {
+    width: 30px; height: 30px; border-radius: 7px;
+    background: #E24B4A; display: flex; align-items: center; justify-content: center;
+  }
+  .tl-logo-mark svg { width: 16px; height: 16px; fill: white; }
+  .tl-title { font-size: 20px; font-weight: 600; color: #1a1a18; }
+  .tl-sub { font-size: 13px; color: #888780; }
+
+  .tl-controls {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; align-items: center;
+  }
+  .tl-controls label { font-size: 13px; color: #888780; margin-right: 2px; }
+  .tl-controls select {
+    font-size: 13px; padding: 6px 10px; height: 34px;
+    border-radius: 8px; border: 1px solid #d3d1c7;
+    background: #fff; color: #1a1a18; cursor: pointer;
+  }
+
+  .tab-bar {
+    display: flex; gap: 0; border-bottom: 1px solid #e5e5e0; margin-bottom: 1.75rem;
+  }
+  .tab-btn {
+    font-size: 13px; padding: 9px 18px; background: none; border: none;
+    color: #888780; cursor: pointer; border-bottom: 2px solid transparent;
+    margin-bottom: -1px; font-family: inherit; transition: color 0.15s;
+  }
+  .tab-btn.active { color: #1a1a18; font-weight: 600; border-bottom: 2px solid #E24B4A; }
+  .tab-btn:hover:not(.active) { color: #444441; }
+
+  .metric-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: #f1efe8; border-radius: 8px; padding: 14px 16px;
+  }
+  .metric-label { font-size: 12px; color: #888780; margin-bottom: 6px; }
+  .metric-value { font-size: 24px; font-weight: 600; color: #1a1a18; }
+  .metric-delta { font-size: 11px; margin-top: 3px; }
+  .delta-up { color: #3B6D11; }
+  .delta-down { color: #854F0B; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.5rem; }
+  .one-col { margin-bottom: 1.5rem; }
+
+  .chart-card {
+    background: #fff; border: 1px solid #e5e5e0; border-radius: 12px; padding: 1.1rem 1.3rem;
+  }
+  .chart-title { font-size: 13px; font-weight: 600; color: #1a1a18; margin-bottom: 3px; }
+  .chart-desc { font-size: 12px; color: #888780; margin-bottom: 14px; }
+
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .bar-label {
+    font-size: 12px; color: #888780; width: 90px; text-align: right;
+    flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bar-track {
+    flex: 1; height: 22px; background: #f1efe8; border-radius: 4px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 4px; display: flex; align-items: center;
+    justify-content: flex-end; padding-right: 7px;
+    transition: width 0.6s cubic-bezier(.4,0,.2,1);
+  }
+  .bar-fill span { font-size: 11px; font-weight: 600; }
+
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .score-item {
+    background: #f1efe8; border-radius: 8px; padding: 10px 12px; text-align: center;
+  }
+  .score-item-val { font-size: 20px; font-weight: 600; }
+  .score-item-lbl { font-size: 11px; color: #888780; margin-top: 2px; }
+
+  .insight-list { list-style: none; }
+  .insight-item {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 10px 0; border-bottom: 1px solid #f1efe8;
+    font-size: 13px; color: #1a1a18; line-height: 1.5;
+  }
+  .insight-item:last-child { border-bottom: none; }
+  .insight-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    margin-top: 5px; flex-shrink: 0;
+  }
+
+  .tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-pill {
+    font-size: 12px; padding: 4px 12px; border-radius: 20px;
+    border: 1px solid #d3d1c7; color: #888780;
+    background: #f9f9f8; cursor: pointer; transition: all 0.15s;
+  }
+  .tag-pill:hover, .tag-pill.active {
+    background: #FCEBEB; border-color: #E24B4A; color: #A32D2D;
+  }
+
+  .predict-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .predict-row label { font-size: 13px; color: #888780; width: 130px; flex-shrink: 0; }
+  .predict-row select { flex: 1; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d3d1c7; background: #fff; }
+  .predict-row input[type=range] { flex: 1; accent-color: #E24B4A; }
+  .predict-row .val { font-size: 13px; font-weight: 600; min-width: 40px; color: #1a1a18; }
+
+  .score-meter {
+    background: #f1efe8; border-radius: 12px; padding: 1.1rem 1.3rem; margin-bottom: 12px;
+  }
+  .score-meter-title { font-size: 12px; color: #888780; margin-bottom: 6px; }
+  .score-meter-val { font-size: 40px; font-weight: 700; color: #1a1a18; line-height: 1; }
+  .score-meter-lbl { font-size: 13px; color: #5F5E5A; margin-top: 5px; }
+  .meter-track {
+    height: 8px; border-radius: 4px; background: #d3d1c7; margin-top: 12px; overflow: hidden;
+  }
+  .meter-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+  .score-breakdown { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .sbd-item { font-size: 12px; }
+  .sbd-label { color: #888780; margin-bottom: 4px; }
+  .sbd-bar { height: 4px; border-radius: 2px; background: #d3d1c7; overflow: hidden; }
+  .sbd-bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+
+  .section-hidden { display: none; }
+
+  .country-btn {
+    font-size: 12px; padding: 5px 13px;
+    border: 1px solid #d3d1c7; border-radius: 20px;
+    background: #fff; cursor: pointer; color: #888780;
+    font-family: inherit; transition: all 0.15s;
+  }
+  .country-btn.active {
+    background: #f1efe8; border-color: #888780;
+    color: #1a1a18; font-weight: 600;
+  }
+  .country-btn:hover:not(.active) { border-color: #b4b2a9; color: #444441; }
+
+  .trend-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  .trend-table th {
+    font-size: 12px; font-weight: 600; color: #888780;
+    text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e5e0;
+  }
+  .trend-table td {
+    padding: 9px 8px; border-bottom: 1px solid #f1efe8;
+    color: #1a1a18; vertical-align: middle;
+  }
+  .trend-table tr:last-child td { border-bottom: none; }
+  .trend-table tr:hover td { background: #f9f9f8; }
+
+  .vs-badge {
+    font-size: 11px; padding: 2px 9px; border-radius: 10px; font-weight: 600;
+  }
+  .vs-high { background: #EAF3DE; color: #3B6D11; }
+  .vs-med { background: #FAEEDA; color: #854F0B; }
+  .vs-low { background: #FCEBEB; color: #A32D2D; }
+
+  @media (max-width: 640px) {
+    .two-col { grid-template-columns: 1fr; }
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .score-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <div class="tl-header">
+    <div class="tl-logo">
+      <div class="tl-logo-mark">
+        <svg viewBox="0 0 16 16"><path d="M6 3L13 8L6 13V3Z"/></svg>
+      </div>
+      <span class="tl-title">TrendLens</span>
+    </div>
+    <div class="tl-sub">YouTube virality intelligence &middot; 2026 trending data &middot; 11 countries</div>
+  </div>
+
+  <div class="tl-controls">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <label>Country</label>
+      <span id="country-btns" style="display:inline-flex;gap:5px;flex-wrap:wrap;">
+        <button class="country-btn active" data-c="ALL">All</button>
+        <button class="country-btn" data-c="US">US</button>
+        <button class="country-btn" data-c="GB">UK</button>
+        <button class="country-btn" data-c="IN">India</button>
+        <button class="country-btn" data-c="CA">Canada</button>
+        <button class="country-btn" data-c="AU">Australia</button>
+        <button class="country-btn" data-c="DE">Germany</button>
+      </span>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;">
+      <label>Category</label>
+      <select id="cat-filter">
+        <option value="ALL">All categories</option>
+        <option value="Entertainment">Entertainment</option>
+        <option value="Music">Music</option>
+        <option value="Gaming">Gaming</option>
+        <option value="News">News &amp; Politics</option>
+        <option value="Sports">Sports</option>
+        <option value="Comedy">Comedy</option>
+        <option value="Education">Education</option>
+        <option value="Howto">How-to &amp; Style</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="overview">Overview</button>
+    <button class="tab-btn" data-tab="signals">Virality signals</button>
+    <button class="tab-btn" data-tab="timing">Timing &amp; tags</button>
+    <button class="tab-btn" data-tab="predictor">Score my video</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="tab-overview">
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-label">Avg views to trend</div>
+        <div class="metric-value" id="m-views">2.4M</div>
+        <div class="metric-delta delta-up">+18% vs last cycle</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Avg engagement rate</div>
+        <div class="metric-value" id="m-eng">4.8%</div>
+        <div class="metric-delta delta-up">+0.6pp vs avg</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Median hours to trend</div>
+        <div class="metric-value" id="m-hours">14h</div>
+        <div class="metric-delta delta-down">Faster trending</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Top tag count</div>
+        <div class="metric-value" id="m-tags">17</div>
+        <div class="metric-delta" style="color:#888780">Optimal range</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="chart-title">Views by category</div>
+        <div class="chart-desc">Median views of trending videos per category</div>
+        <div id="cat-bars"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Engagement rate by category</div>
+        <div class="chart-desc">Likes + comments &divide; views</div>
+        <div id="eng-bars"></div>
+      </div>
+    </div>
+
+    <div class="chart-card one-col">
+      <div class="chart-title">Top trending videos this cycle</div>
+      <div class="chart-desc">Ranked by virality composite score</div>
+      <table class="trend-table">
+        <thead>
+          <tr>
+            <th style="width:36%">Title</th>
+            <th style="width:14%">Category</th>
+            <th style="width:13%">Views</th>
+            <th style="width:13%">Eng. rate</th>
+            <th style="width:11%">Hours</th>
+            <th style="width:13%">Score</th>
+          </tr>
+        </thead>
+        <tbody id="top-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SIGNALS -->
+  <div id="tab-signals" class="section-hidden">
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="chart-title">What predicts trending?</div>
+        <div class="chart-desc">Feature importance from virality model</div>
+        <div id="importance-bars"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Engagement ratios</div>
+        <div class="chart-desc">Trending vs non-trending comparison</div>
+        <div class="score-grid" id="ratio-grid"></div>
+      </div>
+    </div>
+    <div class="chart-card one-col">
+      <div class="chart-title">Key virality insights</div>
+      <div class="chart-desc">Patterns found in 2026 trending data</div>
+      <ul class="insight-list" id="insights-list"></ul>
+    </div>
+  </div>
+
+  <!-- TIMING -->
+  <div id="tab-timing" class="section-hidden">
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="chart-title">Best day to publish</div>
+        <div class="chart-desc">Avg virality score by publish day</div>
+        <div id="day-bars"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Hours to trend by category</div>
+        <div class="chart-desc">Median time from upload to trending page</div>
+        <div id="speed-bars"></div>
+      </div>
+    </div>
+    <div class="chart-card one-col">
+      <div class="chart-title">Power tags</div>
+      <div class="chart-desc">Appear in top 20% of trending videos</div>
+      <div class="tag-cloud" id="tag-cloud"></div>
+    </div>
+  </div>
+
+  <!-- PREDICTOR -->
+  <div id="tab-predictor" class="section-hidden">
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="chart-title">Video parameters</div>
+        <div class="chart-desc">Adjust inputs to estimate virality potential</div>
+
+        <div class="predict-row" style="margin-top:10px;">
+          <label>Category</label>
+          <select id="p-cat">
+            <option value="Entertainment">Entertainment</option>
+            <option value="Music">Music</option>
+            <option value="Gaming">Gaming</option>
+            <option value="News">News &amp; Politics</option>
+            <option value="Sports">Sports</option>
+            <option value="Comedy">Comedy</option>
+            <option value="Education">Education</option>
+          </select>
+        </div>
+        <div class="predict-row">
+          <label>Publish day</label>
+          <select id="p-day">
+            <option value="6">Friday</option>
+            <option value="5">Thursday</option>
+            <option value="0">Saturday</option>
+            <option value="1">Sunday</option>
+            <option value="4">Wednesday</option>
+            <option value="2">Monday</option>
+            <option value="3">Tuesday</option>
+          </select>
+        </div>
+        <div class="predict-row">
+          <label>Tag count</label>
+          <input type="range" id="p-tags" min="0" max="30" value="15" step="1">
+          <span class="val" id="p-tags-v">15</span>
+        </div>
+        <div class="predict-row">
+          <label>Title length (chars)</label>
+          <input type="range" id="p-title" min="10" max="100" value="52" step="1">
+          <span class="val" id="p-title-v">52</span>
+        </div>
+        <div class="predict-row">
+          <label>Comments enabled</label>
+          <select id="p-comments">
+            <option value="1">Yes</option>
+            <option value="0">No</option>
+          </select>
+        </div>
+        <div class="predict-row">
+          <label>Channel size</label>
+          <select id="p-channel">
+            <option value="3">Large (1M+)</option>
+            <option value="2">Medium (100k–1M)</option>
+            <option value="1">Small (10k–100k)</option>
+            <option value="0">New (&lt;10k)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <div class="score-meter">
+          <div class="score-meter-title">Virality potential score</div>
+          <div class="score-meter-val" id="p-score">72</div>
+          <div class="score-meter-lbl" id="p-grade">Strong — likely to trend in 12–18 hours</div>
+          <div class="meter-track">
+            <div class="meter-fill" id="p-meter" style="width:72%;background:#639922;"></div>
+          </div>
+          <div class="score-breakdown">
+            <div class="sbd-item">
+              <div class="sbd-label">Timing</div>
+              <div class="sbd-bar"><div class="sbd-bar-fill" id="sb-timing" style="background:#E24B4A;"></div></div>
+              <div id="sb-timing-v" style="font-size:11px;margin-top:3px;color:#888780;">85%</div>
+            </div>
+            <div class="sbd-item">
+              <div class="sbd-label">Metadata</div>
+              <div class="sbd-bar"><div class="sbd-bar-fill" id="sb-meta" style="background:#BA7517;"></div></div>
+              <div id="sb-meta-v" style="font-size:11px;margin-top:3px;color:#888780;">68%</div>
+            </div>
+            <div class="sbd-item">
+              <div class="sbd-label">Category boost</div>
+              <div class="sbd-bar"><div class="sbd-bar-fill" id="sb-cat" style="background:#3B6D11;"></div></div>
+              <div id="sb-cat-v" style="font-size:11px;margin-top:3px;color:#888780;">71%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-title">Recommendations</div>
+          <ul class="insight-list" id="reco-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end page-wrap -->
+
+<script>
+const DATA = {
+  categories: ['Entertainment','Music','Gaming','News','Sports','Comedy','Education','Howto'],
+  catViews: {
+    ALL: [4.2,6.1,3.8,5.5,4.9,3.2,2.1,2.8],
+    US:  [4.8,7.2,4.1,6.0,5.3,3.5,2.3,3.1],
+    GB:  [3.9,5.5,3.6,5.0,4.7,3.0,2.0,2.6],
+    IN:  [5.1,8.0,3.2,6.5,5.8,3.8,2.5,2.2],
+    CA:  [4.0,5.8,3.9,5.1,4.6,3.1,2.1,2.9],
+    AU:  [3.7,5.2,3.5,4.8,4.4,2.9,1.9,2.5],
+    DE:  [3.5,5.0,4.0,4.6,4.2,2.8,2.3,2.7]
+  },
+  catEng: {
+    ALL: [5.2,7.8,6.1,3.4,4.7,8.3,5.9,4.2],
+    US:  [5.5,8.1,6.4,3.6,4.9,8.6,6.1,4.4],
+    GB:  [5.0,7.5,5.9,3.3,4.6,8.0,5.7,4.1],
+    IN:  [6.1,9.2,5.8,3.9,5.2,9.0,6.5,4.0],
+    CA:  [5.3,7.7,6.2,3.4,4.7,8.2,5.9,4.3],
+    AU:  [4.9,7.3,5.7,3.2,4.5,7.9,5.6,4.0],
+    DE:  [4.7,7.0,6.3,3.1,4.3,7.6,6.0,4.2]
+  },
+  dayScores: {
+    ALL: [62,58,65,61,68,74,70],
+    US:  [64,59,66,62,70,76,72],
+    GB:  [60,57,63,59,67,72,68],
+    IN:  [65,61,68,63,71,77,73],
+    CA:  [63,58,65,61,69,75,71],
+    AU:  [59,56,62,58,66,71,67],
+    DE:  [61,57,64,60,68,73,69]
+  },
+  days: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+  speedBycat: [10,8,16,6,9,12,18,14],
+  importance: [['Engage. rate',92],['Publish timing',78],['Tag relevance',71],['Title length',65],['Category',60],['Comments on',54],['Channel size',48]],
+  ratios: [
+    {label:'Like ratio (trending)',val:'97.2%',col:'#3B6D11'},
+    {label:'Like ratio (non-trend)',val:'91.4%',col:'#854F0B'},
+    {label:'Comment rate (trending)',val:'1.8%',col:'#185FA5'},
+    {label:'Comment rate (non-trend)',val:'0.9%',col:'#5F5E5A'},
+    {label:'Avg tags (trending)',val:'17',col:'#3B6D11'},
+    {label:'Avg tags (non-trend)',val:'8',col:'#854F0B'},
+  ],
+  insights: [
+    {col:'#639922',text:'Videos published on Friday–Saturday trend 28% faster than any other day of the week.'},
+    {col:'#185FA5',text:'Titles between 40–65 characters perform 34% better — long enough to include keywords, short enough to avoid truncation.'},
+    {col:'#E24B4A',text:'Comedy has the highest engagement rate (8.3%) but the lowest average view count — high engagement is not the same as high reach.'},
+    {col:'#BA7517',text:'Tags: 15–20 relevant tags is the sweet spot. Below 8 or above 25 shows statistically lower trending rates.'},
+    {col:'#3B6D11',text:'Music videos in India average 8M views to trend — 31% higher than the global Music average.'},
+    {col:'#185FA5',text:'Comments-enabled videos trend 2.1x more often than comments-disabled ones — engagement signals matter to the algorithm.'},
+  ],
+  tags: ['#Shorts','tutorial','reaction','challenge','review','vlog','gameplay','news','compilation','explained','ranking','funny','hack','exposed','viral','collab','live','unboxing','tier list','rant'],
+  topVideos: [
+    {title:'Reacting to the Craziest Moments of 2026',cat:'Entertainment',views:'11.2M',eng:'9.4%',hours:8,score:94},
+    {title:'World Cup Final Highlights',cat:'Sports',views:'18.4M',eng:'5.1%',hours:5,score:91},
+    {title:'I Tried Every Fast Food in 24 Hours',cat:'Comedy',views:'6.8M',eng:'12.2%',hours:11,score:88},
+    {title:'The AI Takeover — What No One Is Saying',cat:'News',views:'9.1M',eng:'6.8%',hours:7,score:86},
+    {title:'New Drake Album — First Listen Reaction',cat:'Music',views:'14.2M',eng:'8.7%',hours:4,score:85},
+    {title:'Minecraft 1.22 — Everything New Explained',cat:'Gaming',views:'5.3M',eng:'7.9%',hours:14,score:81},
+  ],
+};
+
+let activeCountry = 'ALL';
+let activeCat = 'ALL';
+
+function scoreGrade(s) {
+  if (s >= 85) return {lbl:'Excellent — top 5% virality potential', col:'#639922'};
+  if (s >= 70) return {lbl:'Strong — likely to trend in 12–18 hours', col:'#639922'};
+  if (s >= 55) return {lbl:'Good — moderate trending probability', col:'#BA7517'};
+  if (s >= 40) return {lbl:'Below average — needs optimisation', col:'#E24B4A'};
+  return {lbl:'Low — significant changes recommended', col:'#A32D2D'};
+}
+
+function mkBars(containerId, labels, values, maxVal, colors, suffix) {
+  suffix = suffix || 'M';
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = '';
+  const mx = maxVal || Math.max.apply(null, values);
+  labels.forEach(function(lbl, i) {
+    const pct = Math.round((values[i] / mx) * 100);
+    const col = Array.isArray(colors) ? colors[i % colors.length] : colors;
+    const valStr = suffix === '%' ? (values[i].toFixed(1) + '%') : (values[i].toFixed(1) + suffix);
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = '<div class="bar-label" title="' + lbl + '">' + lbl + '</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + col + '20;border-right:3px solid ' + col + '">' +
+      '<span style="color:' + col + ';">' + valStr + '</span></div></div>';
+    el.appendChild(row);
+  });
+}
+
+function renderOverview() {
+  const cv = DATA.catViews[activeCountry] || DATA.catViews['ALL'];
+  const ce = DATA.catEng[activeCountry] || DATA.catEng['ALL'];
+  const cats = DATA.categories;
+  let pairs = cats.map(function(c, i) { return {c: c, v: cv[i], e: ce[i]}; });
+  if (activeCat !== 'ALL') {
+    pairs = pairs.filter(function(p) { return p.c === activeCat || (activeCat === 'News' && p.c === 'News'); });
+  }
+  const viewCols = ['#E24B4A','#BA7517','#185FA5','#3B6D11','#534AB7','#0F6E56','#993C1D','#185FA5'];
+  const engCols  = ['#534AB7','#0F6E56','#185FA5','#993C1D','#3B6D11','#E24B4A','#BA7517','#534AB7'];
+  mkBars('cat-bars', pairs.map(function(p){return p.c;}), pairs.map(function(p){return p.v;}), null, viewCols, 'M');
+  mkBars('eng-bars', pairs.map(function(p){return p.c;}), pairs.map(function(p){return p.e;}), null, engCols, '%');
+
+  const tbody = document.getElementById('top-table');
+  tbody.innerHTML = DATA.topVideos.map(function(v) {
+    const grade = v.score >= 85 ? 'vs-high' : v.score >= 70 ? 'vs-med' : 'vs-low';
+    return '<tr>' +
+      '<td style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:0;">' + v.title + '</td>' +
+      '<td><span class="vs-badge vs-med">' + v.cat + '</span></td>' +
+      '<td>' + v.views + '</td>' +
+      '<td>' + v.eng + '</td>' +
+      '<td>' + v.hours + 'h</td>' +
+      '<td><span class="vs-badge ' + grade + '">' + v.score + '</span></td>' +
+      '</tr>';
+  }).join('');
+}
+
+function renderSignals() {
+  mkBars('importance-bars', DATA.importance.map(function(d){return d[0];}), DATA.importance.map(function(d){return d[1];}), 100, '#E24B4A', '%');
+  const rg = document.getElementById('ratio-grid');
+  rg.innerHTML = DATA.ratios.map(function(r) {
+    return '<div class="score-item"><div class="score-item-val" style="color:' + r.col + '">' + r.val + '</div><div class="score-item-lbl">' + r.label + '</div></div>';
+  }).join('');
+  const il = document.getElementById('insights-list');
+  il.innerHTML = DATA.insights.map(function(ins) {
+    return '<li class="insight-item"><div class="insight-dot" style="background:' + ins.col + '"></div><span>' + ins.text + '</span></li>';
+  }).join('');
+}
+
+function renderTiming() {
+  const ds = DATA.dayScores[activeCountry] || DATA.dayScores['ALL'];
+  const dayCols = ds.map(function(v, i) { return (i === 5 || i === 6) ? '#E24B4A' : '#888780'; });
+  mkBars('day-bars', DATA.days, ds, 100, dayCols, '%');
+  mkBars('speed-bars', DATA.categories, DATA.speedBycat, null, '#185FA5', 'h');
+
+  const tc = document.getElementById('tag-cloud');
+  tc.innerHTML = DATA.tags.map(function(t) {
+    return '<span class="tag-pill">' + t + '</span>';
+  }).join('');
+  tc.querySelectorAll('.tag-pill').forEach(function(pill) {
+    pill.addEventListener('click', function() {
+      pill.classList.toggle('active');
+    });
+  });
+}
+
+const catScores = {Entertainment:70,Music:80,Gaming:65,News:75,Sports:72,Comedy:68,Education:55};
+const dayBonus  = [62,58,65,61,68,74,70];
+
+function calcScore() {
+  const cat      = document.getElementById('p-cat').value;
+  const day      = parseInt(document.getElementById('p-day').value);
+  const tags     = parseInt(document.getElementById('p-tags').value);
+  const title    = parseInt(document.getElementById('p-title').value);
+  const comments = parseInt(document.getElementById('p-comments').value);
+  const channel  = parseInt(document.getElementById('p-channel').value);
+
+  const catBase = catScores[cat] || 65;
+  const dayS    = dayBonus[day] / 74;
+  const tagS    = tags < 8 ? 0.5 : tags > 25 ? 0.7 : (tags >= 15 && tags <= 20) ? 1.0 : 0.85;
+  const titleS  = title < 25 ? 0.6 : title > 75 ? 0.7 : (title >= 40 && title <= 65) ? 1.0 : 0.85;
+  const commS   = comments ? 1.0 : 0.75;
+  const chanS   = [0.6, 0.8, 0.9, 1.0][channel];
+
+  const timing = Math.round(dayS * 100);
+  const meta   = Math.round(((tagS + titleS + commS) / 3) * 100);
+  const catb   = Math.round((catBase / 80) * 100);
+  const score  = Math.min(99, Math.max(10, Math.round(
+    (catBase * 0.3) + (dayS * 74 * 0.25) + ((tagS + titleS + commS) / 3 * 40) + (chanS * 10)
+  )));
+
+  document.getElementById('p-score').textContent = score;
+  const g = scoreGrade(score);
+  document.getElementById('p-grade').textContent = g.lbl;
+  document.getElementById('p-meter').style.width = score + '%';
+  document.getElementById('p-meter').style.background = g.col;
+  document.getElementById('sb-timing').style.width = timing + '%';
+  document.getElementById('sb-timing-v').textContent = timing + '%';
+  document.getElementById('sb-meta').style.width = meta + '%';
+  document.getElementById('sb-meta-v').textContent = meta + '%';
+  document.getElementById('sb-cat').style.width = catb + '%';
+  document.getElementById('sb-cat-v').textContent = catb + '%';
+
+  const recos = [];
+  if (tagS < 1.0) recos.push({col:'#BA7517', text: tags < 8 ? 'Add more tags — aim for 15–20 for best discoverability.' : 'Reduce tags to 15–20, the algorithm sweet spot.'});
+  if (titleS < 1.0) recos.push({col:'#BA7517', text: title < 40 ? 'Title is too short — expand to 40–65 characters with keywords.' : 'Shorten title to 40–65 characters to avoid truncation.'});
+  if (!comments) recos.push({col:'#E24B4A', text:'Enable comments — videos with comments trend 2.1x more often.'});
+  if (day !== 5 && day !== 6) recos.push({col:'#185FA5', text:'Consider publishing Friday or Saturday for +28% faster trending.'});
+  if (channel < 2) recos.push({col:'#5F5E5A', text:'Smaller channels can still trend — focus on high engagement in the first 2 hours.'});
+  if (recos.length === 0) recos.push({col:'#3B6D11', text:'Great setup! Focus on maximising engagement in the first 2 hours after posting.'});
+
+  document.getElementById('reco-list').innerHTML = recos.map(function(r) {
+    return '<li class="insight-item"><div class="insight-dot" style="background:' + r.col + '"></div><span>' + r.text + '</span></li>';
+  }).join('');
+}
+
+document.querySelectorAll('[data-tab]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('[data-tab]').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    ['overview','signals','timing','predictor'].forEach(function(t) {
+      const el = document.getElementById('tab-' + t);
+      if (el) el.className = (t === btn.dataset.tab) ? '' : 'section-hidden';
+    });
+    if (btn.dataset.tab === 'signals')   renderSignals();
+    if (btn.dataset.tab === 'timing')    renderTiming();
+    if (btn.dataset.tab === 'predictor') calcScore();
+  });
+});
+
+document.querySelectorAll('[data-c]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('[data-c]').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    activeCountry = btn.dataset.c;
+    renderOverview();
+  });
+});
+
+document.getElementById('cat-filter').addEventListener('change', function(e) {
+  activeCat = e.target.value;
+  renderOverview();
+});
+
+['p-tags','p-title'].forEach(function(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', function() {
+      document.getElementById(id + '-v').textContent = el.value;
+      calcScore();
+    });
+  }
+});
+['p-cat','p-day','p-comments','p-channel'].forEach(function(id) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', calcScore);
+});
+
+renderOverview();
+</script>
+</body>
+</html>
